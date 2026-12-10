@@ -65,4 +65,8 @@ for ep in wechat_install wechat_uninstall wechat_login wechat_logout wechat_upgr
 	esac
 done
 
+# ── OpenClaw 2026.10.35+ 运行中网关独占 SQLite 锁时不得误判安装失败 ──
+grep -Fq 'exclusive offline state ownership' "$CONTROLLER" \
+	|| fail "wechat registry refresh must handle OpenClaw exclusive offline state ownership when gateway is running"
+
 echo "ok"

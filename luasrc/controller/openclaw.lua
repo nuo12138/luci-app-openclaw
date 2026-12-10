@@ -285,20 +285,39 @@ local function wechat_finalize_plugin_registry_cmd(install_path, oc_entry, log_f
 		" PATH=" .. install_path .. "/node/bin:" .. install_path .. "/global/bin:$PATH "
 	local cli = cli_env .. node_bin .. " " .. oc_entry
 
+	local inspect_check_js = 'const fs=require("fs"); const raw=fs.readFileSync(process.argv[1],"utf8"); try { const s=raw.indexOf("{"); const e=raw.lastIndexOf("}"); const j=JSON.parse(s>=0&&e>=s?raw.slice(s,e+1):raw); const ok=(j && (j.status==="loaded" || j.loaded===true || j.enabled===true || j.channel==="openclaw-weixin" || (j.channels && j.channels.includes("openclaw-weixin")) || (j.capabilities && j.capabilities.includes("channel")))); process.exit(ok ? 0 : 1); } catch(e) { process.exit(1); }'
+
 	return "if [ $RC -eq 0 ]; then " ..
 		"echo '正在写入微信插件启用状态...' >> " .. shellquote(log_file) .. "; " ..
 		"_oc_as_openclaw '" .. cli .. " plugins enable openclaw-weixin' >> " .. shellquote(log_file) .. " 2>&1; " ..
 		"FINAL_RC=$?; " ..
+		"_OC_WECHAT_ONLINE_SKIP=0; " ..
 		"if [ $FINAL_RC -eq 0 ]; then " ..
 		"echo '正在刷新 SQLite 插件注册表...' >> " .. shellquote(log_file) .. "; " ..
-		"_oc_as_openclaw '" .. cli .. " plugins registry --refresh --json' >> " .. shellquote(log_file) .. " 2>&1; " ..
-		"FINAL_RC=$?; fi; " ..
+		"_OC_WECHAT_REG=/tmp/openclaw-wechat-registry-$$.log; " ..
+		"_oc_as_openclaw '" .. cli .. " plugins registry --refresh --json' > \"$_OC_WECHAT_REG\" 2>&1; " ..
+		"FINAL_RC=$?; cat \"$_OC_WECHAT_REG\" >> " .. shellquote(log_file) .. "; " ..
+		"if [ $FINAL_RC -ne 0 ] && grep -qi 'exclusive offline state ownership' \"$_OC_WECHAT_REG\" 2>/dev/null; then " ..
+		"echo 'ℹ️ Gateway 运行中已热应用插件，跳过离线注册表刷新，改为在线校验...' >> " .. shellquote(log_file) .. "; " ..
+		"_OC_WECHAT_ONLINE_SKIP=1; FINAL_RC=0; fi; " ..
+		"rm -f \"$_OC_WECHAT_REG\"; fi; " ..
 		"if [ $FINAL_RC -eq 0 ]; then " ..
 		"echo '正在验证微信插件运行时状态 (plugins inspect openclaw-weixin --runtime --json)...' >> " .. shellquote(log_file) .. "; " ..
 		"_OC_WECHAT_INSPECT=/tmp/openclaw-wechat-inspect-$$.log; " ..
 		"_oc_as_openclaw '" .. cli .. " plugins inspect openclaw-weixin --runtime --json' > \"$_OC_WECHAT_INSPECT\" 2>&1; " ..
 		"VERIFY_RC=$?; cat \"$_OC_WECHAT_INSPECT\" >> " .. shellquote(log_file) .. "; " ..
-		"if [ $VERIFY_RC -ne 0 ] || ! " .. node_bin .. " -e 'const fs=require(\"fs\"); const raw=fs.readFileSync(process.argv[1],\"utf8\"); try { const j=JSON.parse(raw); const ok=(j && (j.status===\"loaded\" || j.loaded===true || j.enabled===true || j.channel===\"openclaw-weixin\" || (j.channels && j.channels.includes(\"openclaw-weixin\")) || (j.capabilities && j.capabilities.includes(\"channel\")))); process.exit(ok ? 0 : 1); } catch(e) { process.exit(1); }' \"$_OC_WECHAT_INSPECT\" >/dev/null 2>&1; then FINAL_RC=1; fi; " ..
+		"if [ $VERIFY_RC -ne 0 ] || ! " .. node_bin .. " -e " .. shellquote(inspect_check_js) .. " \"$_OC_WECHAT_INSPECT\" >/dev/null 2>&1; then " ..
+		"if [ \"$_OC_WECHAT_ONLINE_SKIP\" = \"1\" ]; then " ..
+		"echo 'ℹ️ 在线校验未通过，暂时停止 Gateway 执行离线注册表刷新后重启...' >> " .. shellquote(log_file) .. "; " ..
+		"/etc/init.d/openclaw stop >/dev/null 2>&1 || true; sleep 3; " ..
+		"_oc_as_openclaw '" .. cli .. " plugins registry --refresh --json' >> " .. shellquote(log_file) .. " 2>&1; FINAL_RC=$?; " ..
+		"if [ $FINAL_RC -eq 0 ]; then " ..
+		"_oc_as_openclaw '" .. cli .. " plugins inspect openclaw-weixin --runtime --json' > \"$_OC_WECHAT_INSPECT\" 2>&1; " ..
+		"VERIFY_RC=$?; cat \"$_OC_WECHAT_INSPECT\" >> " .. shellquote(log_file) .. "; " ..
+		"if [ $VERIFY_RC -ne 0 ] || ! " .. node_bin .. " -e " .. shellquote(inspect_check_js) .. " \"$_OC_WECHAT_INSPECT\" >/dev/null 2>&1; then FINAL_RC=1; fi; " ..
+		"fi; " ..
+		"/etc/init.d/openclaw start >/dev/null 2>&1 || true; " ..
+		"else FINAL_RC=1; fi; fi; " ..
 		"rm -f \"$_OC_WECHAT_INSPECT\"; fi; " ..
 		"if [ $FINAL_RC -eq 0 ]; then " ..
 		"echo '✅ 微信插件已启用，SQLite 注册表已刷新并通过加载验证' >> " .. shellquote(log_file) .. "; " ..
