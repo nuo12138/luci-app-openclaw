@@ -359,7 +359,27 @@ fi
 		index_ok=0
 		inspect_ok=0
 		config_ok=0
-		if run_openclaw_cli_as_user "$oc_entry" plugins inspect openclaw-weixin >"$inspect_file" 2>&1; then
+		if run_openclaw_cli_as_user "$oc_entry" plugins inspect openclaw-weixin --runtime --json >"$inspect_file" 2>&1; then
+			local _jres
+			_jres=$("$NODE_BIN" -e '
+const fs=require("fs");
+const raw=fs.readFileSync(process.argv[1],"utf8");
+try {
+	const s=raw.indexOf("{"); const e=raw.lastIndexOf("}");
+	const j=JSON.parse(s>=0&&e>=s?raw.slice(s,e+1):raw);
+	const p=(j&&typeof j.plugin==="object"&&j.plugin)?j.plugin:j;
+	const idx=(j&&j.install&&j.install.source==="npm")||(p&&p.install&&p.install.source==="npm");
+	const chs=[].concat((j&&j.channels)||[],(j&&j.channelIds)||[],(p&&p.channels)||[],(p&&p.channelIds)||[]);
+	const caps=[].concat((j&&j.capabilities)||[],(p&&p.capabilities)||[]);
+	const hasCap=caps.some(c=>c==="channel"||(c&&(c.kind==="channel"||c.type==="channel"||c.id==="openclaw-weixin")));
+	const bad=(!p||p.status==="error"||(j&&j.status==="error"));
+	const ins=!bad&&(p.status==="loaded"||p.loaded===true||chs.includes("openclaw-weixin")||hasCap||(p.enabled===true&&(!p.status||p.status==="ok")));
+	console.log((idx?"1":"0")+" "+(ins?"1":"0"));
+} catch(e) { console.log("0 0"); }
+' "$inspect_file" 2>/dev/null || echo "0 0")
+			[ "${_jres%% *}" = "1" ] && index_ok=1
+			[ "${_jres##* }" = "1" ] && inspect_ok=1
+		elif run_openclaw_cli_as_user "$oc_entry" plugins inspect openclaw-weixin >"$inspect_file" 2>&1; then
 			grep -q '^Install:$' "$inspect_file" && grep -q '^Source: npm$' "$inspect_file" && index_ok=1
 			grep -q '^Status: loaded$' "$inspect_file" && grep -q '^channel: openclaw-weixin$' "$inspect_file" && inspect_ok=1
 		fi
@@ -429,14 +449,37 @@ if(changed){
 			rm -f "$inspect_file"
 			return 0
 		fi
-		if ! run_openclaw_cli_as_user "$oc_entry" plugins registry --refresh \
-			>>/tmp/openclaw-wechat-self-heal.log 2>&1; then
-			logger -t openclaw "微信插件注册表刷新失败，请查看 /tmp/openclaw-wechat-self-heal.log"
-			rm -f "$inspect_file"
-			return 0
+		local _reg_tmp="/tmp/openclaw-wechat-self-heal.reg"
+		rm -f "$_reg_tmp"
+		if ! run_openclaw_cli_as_user "$oc_entry" plugins registry --refresh >"$_reg_tmp" 2>&1; then
+			cat "$_reg_tmp" >>/tmp/openclaw-wechat-self-heal.log
+			if grep -qi 'exclusive offline state ownership' "$_reg_tmp" 2>/dev/null; then
+				logger -t openclaw "Gateway 运行中持有 SQLite 状态锁，跳过离线插件注册表刷新"
+			else
+				logger -t openclaw "微信插件注册表刷新失败，请查看 /tmp/openclaw-wechat-self-heal.log"
+				rm -f "$inspect_file" "$_reg_tmp"
+				return 0
+			fi
+		else
+			cat "$_reg_tmp" >>/tmp/openclaw-wechat-self-heal.log
 		fi
-		if run_openclaw_cli_as_user "$oc_entry" plugins inspect openclaw-weixin >"$inspect_file" 2>&1 && \
-			grep -q '^Status: loaded$' "$inspect_file" && grep -q '^channel: openclaw-weixin$' "$inspect_file"; then
+		rm -f "$_reg_tmp"
+		if run_openclaw_cli_as_user "$oc_entry" plugins inspect openclaw-weixin --runtime --json >"$inspect_file" 2>&1 && \
+			"$NODE_BIN" -e '
+const fs=require("fs");
+const raw=fs.readFileSync(process.argv[1],"utf8");
+try {
+	const s=raw.indexOf("{"); const e=raw.lastIndexOf("}");
+	const j=JSON.parse(s>=0&&e>=s?raw.slice(s,e+1):raw);
+	const p=(j&&typeof j.plugin==="object"&&j.plugin)?j.plugin:j;
+	if (!p||p.status==="error"||(j&&j.status==="error")) process.exit(1);
+	const chs=[].concat((j&&j.channels)||[],(j&&j.channelIds)||[],(p&&p.channels)||[],(p&&p.channelIds)||[]);
+	const caps=[].concat((j&&j.capabilities)||[],(p&&p.capabilities)||[]);
+	const hasCap=caps.some(c=>c==="channel"||(c&&(c.kind==="channel"||c.type==="channel"||c.id==="openclaw-weixin")));
+	const ok=(p.status==="loaded"||p.loaded===true||chs.includes("openclaw-weixin")||hasCap||(p.enabled===true&&(!p.status||p.status==="ok")));
+	process.exit(ok?0:1);
+} catch(e) { process.exit(1); }
+' "$inspect_file" >/dev/null 2>&1; then
 			cat "$inspect_file" >> /tmp/openclaw-wechat-self-heal.log
 			logger -t openclaw "微信插件 SQLite 注册表已刷新并通过加载验证"
 		else

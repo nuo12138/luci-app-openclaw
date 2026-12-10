@@ -285,7 +285,7 @@ local function wechat_finalize_plugin_registry_cmd(install_path, oc_entry, log_f
 		" PATH=" .. install_path .. "/node/bin:" .. install_path .. "/global/bin:$PATH "
 	local cli = cli_env .. node_bin .. " " .. oc_entry
 
-	local inspect_check_js = 'const fs=require("fs"); const raw=fs.readFileSync(process.argv[1],"utf8"); try { const s=raw.indexOf("{"); const e=raw.lastIndexOf("}"); const j=JSON.parse(s>=0&&e>=s?raw.slice(s,e+1):raw); const ok=(j && (j.status==="loaded" || j.loaded===true || j.enabled===true || j.channel==="openclaw-weixin" || (j.channels && j.channels.includes("openclaw-weixin")) || (j.capabilities && j.capabilities.includes("channel")))); process.exit(ok ? 0 : 1); } catch(e) { process.exit(1); }'
+	local inspect_check_js = 'const fs=require("fs"); const raw=fs.readFileSync(process.argv[1],"utf8"); try { const s=raw.indexOf("{"); const e=raw.lastIndexOf("}"); const j=JSON.parse(s>=0&&e>=s?raw.slice(s,e+1):raw); const p=(j && typeof j.plugin==="object" && j.plugin) ? j.plugin : j; if (!p || p.status==="error" || (j && j.status==="error")) process.exit(1); const chs=[].concat((j&&j.channels)||[],(j&&j.channelIds)||[],(p&&p.channels)||[],(p&&p.channelIds)||[]); const caps=[].concat((j&&j.capabilities)||[],(p&&p.capabilities)||[]); const hasCap=caps.some(function(c){ return c==="channel" || (c && (c.kind==="channel" || c.type==="channel" || c.id==="openclaw-weixin")); }); const ok=(p.status==="loaded" || p.loaded===true || p.channel==="openclaw-weixin" || chs.indexOf("openclaw-weixin")>=0 || hasCap || (p.enabled===true && (!p.status || p.status==="ok"))); process.exit(ok ? 0 : 1); } catch(e) { process.exit(1); }'
 
 	return "if [ $RC -eq 0 ]; then " ..
 		"echo '正在写入微信插件启用状态...' >> " .. shellquote(log_file) .. "; " ..
