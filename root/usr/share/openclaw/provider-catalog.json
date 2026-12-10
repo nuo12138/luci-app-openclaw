@@ -21,8 +21,8 @@
     "  - 上游升级后重新跑核实并更新 verifiedWith；未核实的版本仍可用，菜单会提示「未核实」。"
   ],
   "schema": 1,
-  "verifiedWith": ["2026.9.36", "2026.10.9"],
-  "verifiedAt": "2026-11-01",
+  "verifiedWith": ["2026.9.36", "2026.10.9", "2026.10.35"],
+  "verifiedAt": "2026-12-10",
   "docsBase": "https://docs.openclaw.ai/providers/",
   "groups": [
     { "id": "official", "label": "官方 API (按量付费)" },

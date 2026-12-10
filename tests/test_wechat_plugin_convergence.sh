@@ -73,6 +73,8 @@ check_plan 2026.9.36 2.4.10 ok
 check_plan 2026.10.9 2.4.9 upgrade   # 2.4.10 才适配 2026.10
 check_plan 2026.10.9 2.4.10 ok
 check_plan 2026.10.9 2.5.0 ok        # 用户自行装的更新版本不降级
+check_plan 2026.10.35 2.4.9 upgrade  # 2026.10.35 同样要求 2.4.10
+check_plan 2026.10.35 2.4.10 ok
 check_plan 2026.9.36 2.4.9-beta.0 upgrade  # 无法严格解析时按矩阵收敛
 check_plan 2026.9.36 "" upgrade
 check_plan 2099.1.1 2.4.6 unknown    # 未验证核心不做猜测

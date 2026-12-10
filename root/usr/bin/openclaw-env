@@ -22,7 +22,7 @@ NODE_VERSION_V2="24.22.2"
 # 默认使用 V2 版本 (可通过 NODE_VERSION 环境变量覆盖)
 NODE_VERSION="${NODE_VERSION:-${NODE_VERSION_V2}}"
 # 默认通道 (extended-stable) 的已验证版本，需与 openclaw-compat.json 保持一致 (测试会校验)
-OC_TESTED_VERSION="2026.9.36"
+OC_TESTED_VERSION="2026.10.35"
 # 已验证版本 engines.node 的最低要求。
 # 安装成功后还会从 package.json 再做一次强校验。
 OC_NODE_MIN_VERSION="${OC_NODE_MIN_VERSION:-24.22.1}"

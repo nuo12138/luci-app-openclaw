@@ -26,7 +26,7 @@
     "extended-stable": {
       "label": "长期稳定版",
       "description": "官方长期维护通道，只接收修复，适合路由器长期运行",
-      "verified": "2026.9.36"
+      "verified": "2026.10.35"
     },
     "latest": {
       "label": "最新正式版",
@@ -46,6 +46,19 @@
     "postinstallFile": "scripts/postinstall-bundled-plugins.mjs"
   },
   "versions": {
+    "2026.10.35": {
+      "channel": "extended-stable",
+      "published": "2026-12-05",
+      "engines": ">=24.16.0 <25 || >=26.1.0",
+      "integrity": "sha512-HJUAz6OeMrpeBVR+ERQqDM0yFBrIJX67RBLi/OKZyaap+TssZrcs3ziHsTIEpUogKBrnrTI2Z2Pi3dvt3hOFpw==",
+      "unpackedSize": 276574839,
+      "sqliteVec": "0.1.9",
+      "wechat": { "minPlugin": "2.4.10" },
+      "verification": {
+        "cliSchema": null,
+        "device": null
+      }
+    },
     "2026.10.9": {
       "channel": "latest",
       "published": "2026-10-29",
